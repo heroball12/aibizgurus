@@ -5,7 +5,11 @@ from . import sheet_views
 from .email_generator import views as email_views
 from . import research_views, selling_views, calendar_views
 from . import import_views, company_views, zoominfo_views
+from . import enablement_views
 urlpatterns = [
+    path('leads/<int:pk>/workspace/', enablement_views.workspace, name='sales_workspace'),
+    path('leads/<int:pk>/workspace/preview/', enablement_views.preview_page, name='sales_page_preview'),
+    path('leads/<int:pk>/proposals/<int:version>/', enablement_views.proposal_print, name='sales_proposal_print'),
     path("zoominfo/", zoominfo_views.workspace, name="zoominfo_workspace"),
     path("zoominfo/search/", zoominfo_views.search, name="zoominfo_search"),
     path("zoominfo/topics/", zoominfo_views.load_topics, name="zoominfo_topics"),

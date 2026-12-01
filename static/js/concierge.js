@@ -61,7 +61,7 @@ $('guideText').addEventListener('input',()=>{
   if(connection && $('guideText').value.trim())typingTimer=setTimeout(notifyTyping,1000);
 });
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-const tellHost = type => { if(config.embedded && parent!==window)parent.postMessage({source:config.salesGuide?'aibg-sales-guru':config.industry?'aibg-demo-employee':'aibg-hero-concierge',type},location.origin); };
+const tellHost = type => { if(config.embedded && parent!==window)parent.postMessage({source:config.prospectPage?'aibg-prospect-guru':config.salesGuide?'aibg-sales-guru':config.industry?'aibg-demo-employee':'aibg-hero-concierge',type},location.origin); };
 function connectionProgress(step) { $('guideConnectingStep').textContent=step.replaceAll('Guru',employeeName); }
 function beginConnectionProgress() {
   const started=Date.now();$('guideConnecting').hidden=false;
@@ -96,6 +96,7 @@ function showPage(key, {back=false, fromAgent=false, search='', hash=''}={}) {
   const url=new URL(item.path,location.origin);
   if(typeof search==='string' && search.length<2000)url.search=search;
   if(typeof hash==='string' && hash.length<200)url.hash=hash;
+  for(const [name,value] of Object.entries(config.prospectQuery?.[key] || {}))url.searchParams.set(name,value);
   url.searchParams.set('guided','1');
   frame.src=url.href;
   $('guidePageLabel').textContent=item.label;
@@ -154,7 +155,7 @@ document.querySelectorAll('[data-guide-terms]').forEach(link=>link.addEventListe
 }));
 document.querySelectorAll('[data-close-terms]').forEach(button=>button.addEventListener('click',()=>$('guideTermsDialog').close()));
 window.addEventListener('message',async event=>{
-  if(event.origin===location.origin && event.source===parent && ((config.industry && event.data?.source==='aibg-demo-host') || (config.salesGuide && event.data?.source==='aibg-sales-host')) && event.data.type==='close') {
+  if(event.origin===location.origin && event.source===parent && ((config.prospectPage && event.data?.source==='aibg-prospect-host') || (config.industry && event.data?.source==='aibg-demo-host') || (config.salesGuide && event.data?.source==='aibg-sales-host')) && event.data.type==='close') {
     if(pendingStart){try{await pendingStart;}catch(_){}}
     const closed=await endCall();
     if(closed)tellHost('closed');
@@ -303,7 +304,7 @@ async function startConversation({handoff=!!config.handoff?.autoStart}={}){
       } catch(error) {if(!transfer)throw error;mode='text';}
     }
     if(run!==generation)return;
-    pendingStart=post(config.startUrl,{consent:!transfer && $('guideConsentCheck').checked,page,industry:config.industry || '',...(config.salesGuide?{salesGuide:true,salesLead:config.salesLead}:{}),...(config.proctor?{proctor:config.proctor}:{}),...(transfer?{handoff:transfer.id}:{})});
+    pendingStart=post(config.startUrl,{consent:!transfer && $('guideConsentCheck').checked,page,industry:config.industry || '',...(config.prospectPage?{prospectPage:config.prospectPage}:{}),...(config.salesGuide?{salesGuide:true,salesLead:config.salesLead}:{}),...(config.proctor?{proctor:config.proctor}:{}),...(transfer?{handoff:transfer.id}:{})});
     try{record=await pendingStart;}finally{pendingStart=null;}
     if(transfer)config.handoff.autoStart=false;
     if(run!==generation){await cancelProvider(record);return;}call=record;

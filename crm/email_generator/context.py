@@ -56,6 +56,19 @@ def links_for(lead, sender, options):
             links['demo'] = ''
     if options['include_assessment']:
         links['assessment'] = sender['scheduling_url'] or (base + reverse('growth_assessment') if base else safe_url(BOOKING_URL))
+    if options['include_demo'] and base:
+        # A reviewed prospect page is the most relevant demo link for this lead.
+        # Existing generic links remain the fallback after expiry/revocation.
+        from django.http import Http404
+        from crm.models import ProspectPage
+        from crm.enablement_views import resolve_public
+        page = ProspectPage.objects.filter(lead=lead).first()
+        if page:
+            try:
+                resolve_public(page.token)
+                links['demo'] = base + reverse('prospect_page', args=[page.token])
+            except Http404:
+                pass
     return links
 
 def assemble(lead, user, options, services):

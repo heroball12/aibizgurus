@@ -1,7 +1,10 @@
 from django.urls import path, include
 from django.views.generic import TemplateView
 from . import views, demo_views, booking_views
+from crm import enablement_views
 urlpatterns = [
+    path('for/<uuid:token>/', enablement_views.prospect_page, name='prospect_page'),
+    path('for/<uuid:token>/<str:kind>/', enablement_views.prospect_action, name='prospect_action'),
     path("healthz/", views.healthz, name="healthz"),
     path("robots.txt", views.robots_txt, name="robots_txt"),
     path("sitemap.xml", views.sitemap_xml, name="sitemap_xml"),

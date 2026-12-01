@@ -558,6 +558,9 @@ class SalesWorkSubmission(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 
+from .enablement_models import OpportunityBrief, ProspectPage, ProspectPageEvent, SalesProposal
+
+
 class CalendlyConnection(models.Model):
     # Credentials live only in environment variables, never in this record.
     subscription_uri = models.URLField(blank=True)

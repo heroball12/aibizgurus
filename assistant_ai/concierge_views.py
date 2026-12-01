@@ -46,6 +46,12 @@ def error(message, status=400):
 @never_cache
 @ensure_csrf_cookie
 def concierge_home(request):
+    from crm.enablement_views import resolve_public
+    from crm.sales import assessment_url
+    from urllib.parse import urlsplit, parse_qs
+    prospect = resolve_public(request.GET['prospect']) if request.GET.get('prospect') else None
+    if prospect and any(request.GET.get(k) for k in ('proctor', 'sales', 'industry', 'handoff')):
+        raise Http404('Choose one conversation mode.')
     from core.demo_profiles import resolve_profile, profiles
     from training import proctor
     training_session = proctor.owned_session(request, request.GET["proctor"]) if request.GET.get("proctor") else None
@@ -69,6 +75,8 @@ def concierge_home(request):
     auto_start = bool(transfer and ConciergeCall.objects.filter(pk=transfer["source_call"], owner_digest=owner_digest(request), active=False, status="ended").exists())
     return render(request, "assistant_ai/concierge.html", {
         "config": {
+            "prospectPage": str(prospect.token) if prospect else None,
+            "prospectQuery": {"assessment": {"ref": parse_qs(urlsplit(assessment_url(prospect.lead, prospect.rep)).query)['ref'][0]}, "demo": {"industry": prospect.published['demo']}} if prospect else {},
             "available": available, "pages": directory, "initialPage": initial,
             "startUrl": reverse("concierge_start"), "followupUrl": reverse("concierge_followup"),
             "maxSeconds": settings.VIDEO_CONCIERGE_MAX_SECONDS,
@@ -83,7 +91,7 @@ def concierge_home(request):
         },
         "embedded": embedded, "sales_guide": sales_guide or bool(training_session), "training_proctor": bool(training_session),
         "available": available, "directory": directory,
-        "demo_profile": demo_profile,
+        "demo_profile": demo_profile, "prospect_page": prospect,
         "handoff": transfer,
         "employee_name": demo_profile["name"] if demo_profile else "Guru",
         "portrait": demo_profile["portrait"] if demo_profile else static("img/guru-helmet.jpg"),
@@ -104,6 +112,11 @@ def start_call(request):
     data = body(request)
     if not data:
         return error("Please agree to the AI Business Gurus Terms of Service before starting.")
+    from crm.enablement_views import resolve_public
+    from . import prospect_concierge
+    prospect = resolve_public(data['prospectPage']) if data.get('prospectPage') else None
+    if prospect and any(data.get(k) for k in ('proctor', 'salesGuide', 'industry', 'handoff')):
+        return error('Choose one conversation mode.')
     from core.demo_profiles import resolve_profile
     from training import proctor
     training_session = proctor.owned_session(request, data["proctor"]) if data.get("proctor") else None
@@ -152,7 +165,9 @@ def start_call(request):
     except IntegrityError:
         return error("A video call is already being started. Please wait.", 409)
     try:
-        if training_session:
+        if prospect:
+            result = prospect_concierge.create_session(prospect, concierge_context.visitor(request.session))
+        elif training_session:
             result = proctor.create_session(training_session)
         elif sales_guide:
             result = sales_concierge.create_session(sales_lead)
